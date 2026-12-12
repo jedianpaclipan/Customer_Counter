@@ -1,0 +1,92 @@
+/* The shared style.css supplies Barlow, DM Serif Text and the store palette. */
+:root {
+  --rail-width: 14rem;
+  --panel-fill: color-mix(in srgb, var(--paper) 73%, white);
+  --line: color-mix(in srgb, var(--rule) 62%, var(--paper));
+}
+.cc-skip:focus { position:fixed; top:.5rem; z-index:101; }
+.cc-shell {
+  position:fixed; inset:0 auto 0 0; width:var(--rail-width); z-index:20;
+  display:flex; flex-direction:column; gap:2rem; overflow:auto;
+  padding:1.4rem .85rem; color:var(--paper); background:var(--ink);
+}
+.cc-shell a { color:inherit; text-decoration:none; }
+.cc-shell :focus-visible { outline-color:var(--paper); }
+.cc-brand { display:flex; align-items:center; gap:.6rem; padding:.25rem; font:1.25rem/1.2 var(--display); }
+.cc-mark { display:flex; align-items:end; gap:3px; padding:.38rem; border:1px solid var(--rule); border-radius:.38rem; }
+.cc-mark i { display:block; width:3px; height:7px; background:var(--paper); }
+.cc-mark i:nth-child(2) { height:14px; } .cc-mark i:last-child { height:10px; }
+#cc-navigation { display:grid; gap:.25rem; }
+#cc-navigation a { display:block; padding:.65rem .9rem; border:0; border-inline-start:3px solid transparent; border-radius:.3rem; font-weight:500; }
+#cc-navigation a:hover { text-decoration:underline; }
+#cc-navigation a[aria-current] { color:var(--ink); background:var(--paper); border-inline-start-color:var(--accent); }
+.cc-profile { margin-top:auto; border-top:1px solid var(--rule); padding:.9rem .5rem 0; display:grid; gap:.3rem; overflow-wrap:anywhere; }
+.cc-profile a { text-decoration:underline; font-size:.9rem; }
+.cc-bar { margin-left:var(--rail-width); min-height:3.65rem; display:flex; align-items:center; gap:.65rem; padding:0 clamp(1rem,3vw,3rem); border-bottom:1px solid var(--line); font-size:.93rem; }
+.cc-shell ~ main.wrap {
+  margin:0 0 0 var(--rail-width); width:auto; min-width:0;
+  padding:clamp(1.25rem,3vw,3rem); font-size:1rem;
+}
+.cc-shell ~ main h1 { font-size:clamp(2rem,3.5vw,3.4rem); }
+.cc-shell ~ main h2 { font-size:clamp(1.3rem,2vw,1.7rem); }
+.cc-shell ~ main :is(.box,.panel,.stats > div) {
+  min-width:0; background:var(--panel-fill); border:1px solid var(--line);
+  border-radius:.7rem; padding:clamp(.9rem,1.6vw,1.4rem);
+}
+.cc-shell ~ main .box { margin-block:1rem; overflow-x:auto; }
+[data-dashboard] { display:flex; flex-direction:column; gap:1rem; }
+[data-dashboard] > .titlebar { order:0; padding:0; align-items:center; }
+[data-dashboard] > #traffic-summary { order:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+[data-dashboard] > .lower { order:2; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+[data-dashboard] > .panel { order:3; }
+[data-dashboard] > #refresh-status { order:4; }
+#traffic-summary > .stats { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:0; gap:.8rem; padding:0; }
+#traffic-summary .stats > div { border-inline-start:4px solid var(--ink); }
+#traffic-summary .stats > div:nth-child(even) { border-inline-start-color:var(--accent); }
+#traffic-summary .stats dd { font-size:clamp(1.8rem,3.4vw,3rem); }
+#traffic-summary .stats .peak-time { font-size:clamp(1.3rem,2vw,2rem); }
+#traffic-summary .stats small { font-size:.85rem; }
+#traffic-summary .panel:has(.period-list) { grid-column:1/-1; }
+#traffic-summary .period-list { margin-bottom:0; }
+#traffic-summary .panel:has(table) { overflow-x:auto; }
+.cc-toggle { display:none; }
+@media(max-width:1100px) {
+  :root { --rail-width:12rem; }
+  #traffic-summary > .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:800px) {
+  .cc-shell { position:static; width:auto; display:grid; grid-template-columns:1fr auto; gap:.75rem; padding:.7rem 1rem; }
+  .cc-shell.interactive .cc-toggle { display:block; padding:.35rem .65rem; border-color:var(--rule); border-radius:.3rem; }
+  #cc-navigation,.cc-profile { grid-column:1/-1; }
+  .cc-shell.interactive:has(.cc-toggle[aria-expanded=false]) :is(#cc-navigation,.cc-profile) { display:none; }
+  .cc-shell ~ main.wrap,.cc-bar { margin-left:0; }
+  .cc-bar { min-height:2.6rem; }
+  [data-dashboard] > #traffic-summary,[data-dashboard] > .lower { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:400px) {
+  #traffic-summary > .stats { gap:.5rem; }
+  #traffic-summary .stats > div { padding:.7rem; }
+}
+
+#traffic-summary form[action="reset-inside.php"] {
+  margin-top: 0.6rem;
+}
+
+#traffic-summary form[action="reset-inside.php"] button {
+  min-height: 32px;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+#traffic-summary form[action="reset-inside.php"] button:hover,
+#traffic-summary form[action="reset-inside.php"] button:focus-visible {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}

@@ -1,0 +1,63 @@
+/* Typography, controls and palette come from the shared site stylesheet. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 1.5rem 0;
+  border-block: 2px solid var(--ink);
+}
+.stats dd { margin: .35rem 0 0; font-size: clamp(2.5rem, 5vw, 4.4rem); }
+.stats .peak-time { font-size: clamp(1.6rem, 3vw, 2.8rem); }
+.stats small {
+  display: block;
+  color: var(--ink);
+  font: 400 .9rem/1.5 Barlow, 'Trebuchet MS', sans-serif;
+  margin-top: .4rem;
+}
+.panel { padding: 1.6rem 0; border-block-end: 1px solid var(--rule); min-width: 0; }
+.chart-head, .legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem 1.25rem; }
+.chart-head { justify-content: space-between; }
+.chart-head h2 { margin: 0; }
+.legend span::before {
+  content: ''; display: inline-block; width: .75em; height: .75em;
+  margin-right: .45em; background: var(--ink);
+}
+.legend span + span::before, .bar.EXIT { background: var(--accent); }
+.chart-scroll { overflow-x: auto; }
+.plot { display: flex; padding: 3.6rem .25rem 2rem 0; }
+.ticks, .bars { height: 13rem; }
+.ticks {
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding-right: .7rem; text-align: right; font-size: .85rem;
+}
+.ticks span { line-height: 0; }
+.bars {
+  display: flex; flex: 1; align-items: stretch; justify-content: space-around; gap: .3rem;
+  border-bottom: 1px solid var(--ink);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--rule) calc(25% - 1px) 25%);
+}
+.group {
+  position: relative; display: flex; flex: 1; justify-content: center;
+  align-items: end; gap: 3px; max-width: 8rem;
+}
+.group.peak { background-color: rgba(35,52,46,.07); }
+.bar { position: relative; width: 30%; max-width: 2rem; background: var(--ink); }
+.bar span, .group small, .flag {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font-size: .8rem;
+}
+.bar span { bottom: 100%; }
+.group small { top: 100%; margin-top: .3rem; }
+.flag { bottom: calc(100% + 1.4rem); padding: 0 .4rem; color: var(--paper); background: var(--ink); }
+.axis, .empty { text-align: center; }
+.empty { padding: 2rem 0; }
+caption { text-align: left; margin: .8rem 0; }
+.lower { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+.lower aside { border-top: 0; }
+.lower form, #last-contact { margin-top: 1rem; }
+#refresh-status, .axis { font-size: .9rem; }
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lower { grid-template-columns: 1fr; gap: 0; }
+}

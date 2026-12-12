@@ -1,0 +1,15 @@
+#traffic-summary .panel:has(.cc-period-table) { grid-column: 1 / -1; }
+.cc-period-table { width: 100%; border-collapse: collapse; margin-top: .65rem; font: inherit; font-size: .94rem; }
+.cc-period-table :is(th,td) { padding: .55rem .65rem; background: transparent; color: var(--ink); border: 0; border-bottom: 1px solid var(--line,var(--rule)); vertical-align: middle; }
+.cc-period-table thead th { font-size: .83rem; font-weight: 600; }
+.cc-period-table th[scope=row] { font-weight: 600; }
+.cc-period-table tr > :first-child { padding-left: 0; }
+.cc-period-table tr > :last-child { padding-right: 0; }
+.cc-period-table tbody tr:last-child > * { border-bottom: 0; }
+.cc-period-table thead th:nth-last-child(-n+2), .cc-period-count { text-align: right; font-variant-numeric: tabular-nums; }
+.cc-period-table a { color: var(--ink); text-decoration-color: var(--rule); }
+.cc-period-table a:hover, .cc-period-table a:focus-visible { color: var(--accent); }
+.cc-period-count span { display: block; width: 2.5rem; height: 2px; margin: .2rem 0 0 auto; background: var(--line,var(--rule)); }
+.cc-period-count i { display: block; height: 100%; background: var(--ink); }
+.cc-period-count:last-child i { background: var(--accent); }
+@media(max-width: 480px) { .cc-period-table :is(td,th) { padding: .5rem .25rem; } }

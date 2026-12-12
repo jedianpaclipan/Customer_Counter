@@ -1,0 +1,20 @@
+.report-links,.report-controls {display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.3rem;margin:1rem 0}
+.report-controls {align-items:end}
+.period-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1.4rem}
+.period-list dt {font-weight:700}
+.period-list dd {margin:.45rem 0}
+.period-list a {display:block;font-weight:700;margin-bottom:.2rem}
+
+/* Override the shared oversized metric style only in the busiest-period cards. */
+.period-list dd {font:inherit;font-size:.94rem;line-height:1.4;color:var(--ink)}
+.period-list a {font:600 1.08rem/1.4 Georgia,serif;margin:.3rem 0 .85rem;color:var(--ink)}
+.period-bar {display:grid;grid-template-columns:3.2em minmax(2em,1fr) auto;align-items:center;gap:.55rem;margin:.35rem 0}
+.period-bar strong,.alarm-day strong {font-variant-numeric:tabular-nums}
+.track {background:#dddccf;height:.55rem}
+.track i,.alarm-track i {display:block;background:var(--ink);height:100%}
+.track .departures,.alarm-track i {background:var(--accent)}
+.alarm-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;margin:1rem 0}
+.alarm-day {display:grid;grid-template-rows:auto 5rem auto;gap:.4rem;text-align:center;font-size:.85rem}
+.alarm-track {display:flex;align-items:end;justify-content:center;border-bottom:1px solid var(--rule)}
+.alarm-track i {width:min(1.5rem,70%)}
+.alarm-day time {line-height:1.2}

@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Device tester · Customer Counter</title><link rel="stylesheet" href="style.css"><script defer src="script.js"></script></head>
+<body><main class="wrap"><a href="dashboard.php">Back to overview</a><h1>Device tester</h1><p>Use a test device key. These actions write to the connected database.</p>
+<form id="tester"><label>Device API key<input name="api_key" type="password" required autocomplete="off"></label>
+<button name="action" value="ENTRY">Send entry</button><button name="action" value="EXIT">Send exit</button><button name="action" value="heartbeat">Send heartbeat</button><button name="action" value="alarm_trigger">Send alarm trigger</button></form>
+<p role="status" id="result"></p></main></body></html>
