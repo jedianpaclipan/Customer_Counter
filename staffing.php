@@ -116,11 +116,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_POST['staff'] ?? null,
             FILTER_VALIDATE_INT
         );
+        $manualCompletedAt = trim($_POST['completed_at'] ?? '');
 
         $submittedTime = DateTimeImmutable::createFromFormat(
             '!Y-m-d H:i:s',
             $startsAt
         );
+
+        // If the Admin/Owner leaves the manual field blank, use the current time.
+        $completedAtSql = null;
+        if ($manualCompletedAt !== '') {
+            $manualTime = DateTimeImmutable::createFromFormat(
+                '!Y-m-d\TH:i',
+                $manualCompletedAt
+            );
+
+            if (
+                !$manualTime ||
+                $manualTime->format('Y-m-d\TH:i') !== $manualCompletedAt
+            ) {
+                $error = 'Enter a valid manual completion date and time.';
+            } else {
+                $completedAtSql = $manualTime->format('Y-m-d H:i:s');
+            }
+        }
 
         if (
             !$assignedStaff ||
@@ -128,16 +147,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $submittedTime->format('Y-m-d H:i:s') !== $startsAt
         ) {
             $error = 'Invalid assignment.';
-        } else {
+        } elseif (!$error) {
             $updated = queryStaff("
                 UPDATE staff_assignments
                 SET status = 'Completed',
-                    completed_at = CURRENT_TIMESTAMP,
+                    completed_at = COALESCE(CAST(? AS timestamptz), CURRENT_TIMESTAMP),
                     completed_by = ?
                 WHERE user_id = ?
                   AND starts_at = ?
                   AND status = 'Pending'
             ", [
+                $completedAtSql,
                 $uid,
                 $assignedStaff,
                 $startsAt
@@ -789,9 +809,21 @@ $pendingCount = count($assigned) - $completedCount;
                                 value="<?= (int)$row['user_id'] ?>"
                             >
 
+                            <label>
+                                Manual completion date/time (optional)
+                                <input
+                                    type="datetime-local"
+                                    name="completed_at"
+                                    title="Leave blank to record the current date and time automatically."
+                                >
+                            </label>
+
                             <button class="btn" type="submit">
                                 Mark as Completed
                             </button>
+                            <p>
+                                Leave the field blank to use the automatic current time.
+                            </p>
 
                         </form>
 
