@@ -95,10 +95,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // STAFF: COMPLETE OWN ASSIGNMENT
     if ($action === 'complete') {
 
-        if (!$staffUser) {
-            http_response_code(403);
-            exit('Staff account required.');
+    if (!$admin && !$staffUser) {
+        http_response_code(403);
+        exit('Access denied.');
+    }
+
+    $startsAt = $_POST['starts_at'] ?? '';
+    $assignedStaff = filter_input(
+        INPUT_POST,
+        'staff',
+        FILTER_VALIDATE_INT
+    );
+
+    if (!$assignedStaff || !$startsAt) {
+        $error = 'Invalid assignment.';
+    } else {
+
+        // Staff can complete only their own assignments.
+        // Admin can complete any staff assignment.
+        $sql = "
+            UPDATE staff_assignments
+            SET status = 'Completed',
+                completed_at = CURRENT_TIMESTAMP,
+                completed_by = ?
+            WHERE user_id = ?
+              AND starts_at = ?
+              AND status = 'Pending'
+        ";
+
+        $updated = queryStaff(
+            $sql,
+            [$uid, $admin ? $assignedStaff : $uid, $startsAt]
+        )->rowCount();
+
+        if (!$updated) {
+            $error = 'Assignment not found or already completed.';
         }
+    }
+}
 
         $startsAt = $_POST['starts_at'] ?? '';
 
