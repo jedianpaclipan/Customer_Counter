@@ -94,7 +94,6 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    require_user();
     check_csrf();
 
     $action = $_POST['action'] ?? '';
@@ -136,8 +135,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $manualTime->format('Y-m-d\TH:i') !== $manualCompletedAt
             ) {
                 $error = 'Enter a valid manual completion date and time.';
+            } elseif ($manualTime > new DateTimeImmutable()) {
+                $error = 'Manual completion time cannot be in the future.';
             } else {
-                $completedAtSql = $manualTime->format('Y-m-d H:i:s');
+                // Include Manila's UTC offset so PostgreSQL stores the intended instant.
+                $completedAtSql = $manualTime->format('Y-m-d H:i:sP');
             }
         }
 
@@ -312,7 +314,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $removeStartsAt = trim($_POST['starts_at'] ?? '');
 
-            if (!$removeStaff || !$removeStartsAt) {
+            $removeTime = DateTimeImmutable::createFromFormat(
+                '!Y-m-d H:i:s',
+                $removeStartsAt
+            );
+
+            if (
+                !$removeStaff ||
+                !$removeTime ||
+                $removeTime->format('Y-m-d H:i:s') !== $removeStartsAt
+            ) {
                 $error = 'Invalid assignment.';
             } else {
 
