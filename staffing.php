@@ -76,6 +76,10 @@ $start = new DateTimeImmutable($slot);
 $end = $start->modify('+1 hour');
 
 $editable = $end > new DateTimeImmutable();
+$defaultStartTime = sprintf('%02d:00', $hour);
+$defaultEndTime = $hour < 23
+    ? sprintf('%02d:00', $hour + 1)
+    : '23:59';
 
 $url = 'staffing.php?' . http_build_query([
     'date' => $date,
@@ -212,6 +216,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             $duty = trim($_POST['duty'] ?? '');
+            $startTime = trim($_POST['start_time'] ?? '');
+            $endTime = trim($_POST['end_time'] ?? '');
+
+            $assignmentStart = DateTimeImmutable::createFromFormat(
+                '!Y-m-d H:i',
+                $date . ' ' . $startTime
+            );
+            $assignmentEnd = DateTimeImmutable::createFromFormat(
+                '!Y-m-d H:i',
+                $date . ' ' . $endTime
+            );
 
             $allowedDuties = [
                 'Cashier',
@@ -221,30 +236,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (
                 !$staff ||
-                !in_array($duty, $allowedDuties, true)
+                !in_array($duty, $allowedDuties, true) ||
+                !$assignmentStart ||
+                !$assignmentEnd ||
+                $assignmentStart->format('Y-m-d H:i') !== $date . ' ' . $startTime ||
+                $assignmentEnd->format('Y-m-d H:i') !== $date . ' ' . $endTime ||
+                $assignmentEnd <= $assignmentStart
             ) {
-                $error = 'Select a staff member and duty.';
+                $error = 'Choose a valid staff member, duty, starting hour, and finished time. The finished time must be later than the starting time.';
+            } elseif ($assignmentStart <= new DateTimeImmutable()) {
+                $error = 'The assignment must start in the future.';
             } else {
+
+                $assignmentStartSql = $assignmentStart->format('Y-m-d H:i:s');
+                $assignmentEndSql = $assignmentEnd->format('Y-m-d H:i:s');
 
                 $added = queryStaff("
                     INSERT INTO staff_assignments
-                        (starts_at, user_id, assigned_by, duty)
-                    SELECT ?, user_id, ?, ?
+                        (starts_at, ends_at, user_id, assigned_by, duty)
+                    SELECT ?, ?, user_id, ?, ?
                     FROM users
                     WHERE user_id = ?
-                      AND role = 'staff'
+                      AND LOWER(role) = 'staff'
                       AND status = 'active'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM staff_assignments existing
+                          WHERE existing.user_id = users.user_id
+                            AND existing.starts_at < ?
+                            AND existing.ends_at > ?
+                      )
                     ON CONFLICT DO NOTHING
                     RETURNING user_id
                 ", [
-                    $slot,
+                    $assignmentStartSql,
+                    $assignmentEndSql,
                     $uid,
                     $duty,
-                    $staff
+                    $staff,
+                    $assignmentEndSql,
+                    $assignmentStartSql
                 ])->fetchColumn();
 
                 if (!$added) {
-                    $error = 'That person is unavailable or already assigned for this hour.';
+                    $error = 'That staff member is unavailable or already has an overlapping assignment during that time.';
                 }
             }
 
@@ -255,16 +290,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'staff',
                 FILTER_VALIDATE_INT
             );
+            $removeStartsAt = trim($_POST['starts_at'] ?? '');
 
-            if (!$removeStaff) {
-                $error = 'Invalid staff member.';
+            if (!$removeStaff || !$removeStartsAt) {
+                $error = 'Invalid assignment.';
             } else {
 
                 queryStaff("
                     DELETE FROM staff_assignments
                     WHERE starts_at = ?
                       AND user_id = ?
-                ", [$slot, $removeStaff]);
+                ", [$removeStartsAt, $removeStaff]);
             }
 
         } else {
@@ -288,6 +324,7 @@ $select = "
         a.user_id,
         a.duty,
         a.starts_at,
+        a.ends_at,
         COALESCE(a.status, 'Pending') AS status,
         a.completed_at,
         a.completed_by,
@@ -307,25 +344,20 @@ if ($admin) {
 
     $assigned = queryStaff(
         $select . "
-        WHERE a.starts_at = ?
-        ORDER BY u.full_name
+        WHERE a.starts_at < ?
+          AND a.ends_at > ?
+        ORDER BY a.starts_at, u.full_name
         ",
-        [$slot]
+        [$end->format('Y-m-d H:i:s'), $slot]
     )->fetchAll();
 
     $available = queryStaff("
         SELECT user_id, full_name
-        FROM users u
+        FROM users
         WHERE status = 'active'
-          AND role = 'staff'
-          AND NOT EXISTS (
-              SELECT 1
-              FROM staff_assignments a
-              WHERE a.user_id = u.user_id
-                AND a.starts_at = ?
-          )
+          AND LOWER(role) = 'staff'
         ORDER BY full_name
-    ", [$slot])->fetchAll();
+    ")->fetchAll();
 
     $plan = queryStaff("
         SELECT
@@ -616,8 +648,27 @@ $pendingCount = count($assigned) - $completedCount;
                     </label>
 
                     <label>
-                        Duty
+                        Starting hour
+                        <input
+                            type="time"
+                            name="start_time"
+                            value="<?= sh($defaultStartTime) ?>"
+                            required
+                        >
+                    </label>
 
+                    <label>
+                        Finished time
+                        <input
+                            type="time"
+                            name="end_time"
+                            value="<?= sh($defaultEndTime) ?>"
+                            required
+                        >
+                    </label>
+
+                    <label>
+                        Duty
                         <select name="duty" required>
                             <option>Cashier</option>
                             <option>Floor assistance</option>
@@ -626,7 +677,7 @@ $pendingCount = count($assigned) - $completedCount;
                     </label>
 
                     <button class="btn">
-                        Assign for this hour
+                        Assign staff
                     </button>
 
                 </form>
@@ -636,8 +687,7 @@ $pendingCount = count($assigned) - $completedCount;
         <?php elseif ($editable): ?>
 
             <p>
-                All active staff are assigned, or no staff accounts exist.
-                Check Accounts to add staff.
+                No active staff accounts exist. Check Accounts to add staff.
             </p>
 
         <?php endif; ?>
@@ -673,8 +723,8 @@ $pendingCount = count($assigned) - $completedCount;
                 <p>
                     <strong><?= sh($row['full_name']) ?></strong>
                     · <?= sh($row['duty']) ?>
-                    · <?= sh(substr($row['starts_at'], 11, 5)) ?>
-                    for one hour
+                    · <?= sh((new DateTimeImmutable($row['starts_at']))->format('g:i A')) ?>
+                    – <?= sh((new DateTimeImmutable($row['ends_at']))->format('g:i A')) ?>
                 </p>
 
                 <!-- COMPLETED -->
@@ -771,6 +821,11 @@ $pendingCount = count($assigned) - $completedCount;
                             type="hidden"
                             name="staff"
                             value="<?= (int)$row['user_id'] ?>"
+                        >
+                        <input
+                            type="hidden"
+                            name="starts_at"
+                            value="<?= sh($row['starts_at']) ?>"
                         >
 
                         <button class="btn" type="submit">
