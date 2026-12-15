@@ -1,7 +1,6 @@
 <?php
 require __DIR__ . '/common.php';
-require_user();
-require __DIR__ . '/config.php';
+require_user(); // common.php already loads config.php
 
 // --------------------------------------------------
 // HELPER FUNCTIONS
@@ -42,8 +41,8 @@ if (!$role) {
     exit('Active account required.');
 }
 
-$admin = in_array($role, ['admin', 'owner'], true);
-$staffUser = $role === 'staff';
+$admin = in_array(strtolower((string)$role), ['admin', 'owner'], true);
+$staffUser = strtolower((string)$role) === 'staff';
 
 if (!$admin && !$staffUser) {
     http_response_code(403);
@@ -102,11 +101,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'complete') {
 
-        $startsAt = $_POST['starts_at'] ?? '';
+        // Completion is restricted on the server, not just hidden in the UI.
+        if (!$admin) {
+            http_response_code(403);
+            exit('Only the Admin/Owner can complete assignments.');
+        }
 
-        $assignedStaff = $admin
-            ? filter_input(INPUT_POST, 'staff', FILTER_VALIDATE_INT)
-            : $uid;
+        $startsAt = trim($_POST['starts_at'] ?? '');
+        $assignedStaff = filter_var(
+            $_POST['staff'] ?? null,
+            FILTER_VALIDATE_INT
+        );
 
         $submittedTime = DateTimeImmutable::createFromFormat(
             '!Y-m-d H:i:s',
@@ -120,7 +125,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ) {
             $error = 'Invalid assignment.';
         } else {
-
             $updated = queryStaff("
                 UPDATE staff_assignments
                 SET status = 'Completed',
@@ -184,6 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 queryStaff("
                     INSERT INTO staffing_plans
+                        (starts_at, entry_threshold, busy_target, manual_rush)
                     VALUES (?, ?, ?, ?)
                     ON CONFLICT (starts_at)
                     DO UPDATE SET
@@ -714,39 +719,37 @@ $pendingCount = count($assigned) - $completedCount;
                         </strong>
                     </p>
 
-                    <!-- STAFF AND ADMIN/OWNER COMPLETION BUTTON -->
+                    <!-- ONLY ADMIN/OWNER CAN COMPLETE AN ASSIGNMENT -->
 
-                    <form method="post">
+                    <?php if ($admin): ?>
 
-                        <?php csrf_field(); ?>
+                        <form method="post">
 
-                        <input
-                            type="hidden"
-                            name="action"
-                            value="complete"
-                        >
+                            <?php csrf_field(); ?>
 
-                        <input
-                            type="hidden"
-                            name="starts_at"
-                            value="<?= sh($row['starts_at']) ?>"
-                        >
-
-                        <?php if ($admin): ?>
-
+                            <input type="hidden" name="action" value="complete">
+                            <input
+                                type="hidden"
+                                name="starts_at"
+                                value="<?= sh($row['starts_at']) ?>"
+                            >
                             <input
                                 type="hidden"
                                 name="staff"
                                 value="<?= (int)$row['user_id'] ?>"
                             >
 
-                        <?php endif; ?>
+                            <button class="btn" type="submit">
+                                Mark as Completed
+                            </button>
 
-                        <button class="btn" type="submit">
-                            Mark as Completed
-                        </button>
+                        </form>
 
-                    </form>
+                    <?php else: ?>
+
+                        <p>Awaiting Admin/Owner confirmation.</p>
+
+                    <?php endif; ?>
 
                 <?php endif; ?>
 
