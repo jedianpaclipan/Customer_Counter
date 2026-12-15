@@ -3,6 +3,10 @@ require __DIR__ . '/common.php';
 require_user();
 require __DIR__ . '/config.php';
 
+// --------------------------------------------------
+// HELPER FUNCTIONS
+// --------------------------------------------------
+
 function sh($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
@@ -22,7 +26,7 @@ function redirectStaff($url) {
 }
 
 // --------------------------------------------------
-// USER AND ROLE
+// USER AND PERMISSIONS
 // --------------------------------------------------
 
 $uid = (int)$_SESSION['user_id'];
@@ -38,7 +42,7 @@ if (!$role) {
     exit('Active account required.');
 }
 
-$admin = $role === 'admin';
+$admin = in_array($role, ['admin', 'owner'], true);
 $staffUser = $role === 'staff';
 
 if (!$admin && !$staffUser) {
@@ -87,62 +91,30 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    require_user(true);
+    require_user();
     check_csrf();
 
     $action = $_POST['action'] ?? '';
 
-    // STAFF: COMPLETE OWN ASSIGNMENT
+    // ----------------------------------------------
+    // COMPLETE ASSIGNMENT
+    // ----------------------------------------------
+
     if ($action === 'complete') {
-
-    if (!$admin && !$staffUser) {
-        http_response_code(403);
-        exit('Access denied.');
-    }
-
-    $startsAt = $_POST['starts_at'] ?? '';
-    $assignedStaff = filter_input(
-        INPUT_POST,
-        'staff',
-        FILTER_VALIDATE_INT
-    );
-
-    if (!$assignedStaff || !$startsAt) {
-        $error = 'Invalid assignment.';
-    } else {
-
-        // Staff can complete only their own assignments.
-        // Admin can complete any staff assignment.
-        $sql = "
-            UPDATE staff_assignments
-            SET status = 'Completed',
-                completed_at = CURRENT_TIMESTAMP,
-                completed_by = ?
-            WHERE user_id = ?
-              AND starts_at = ?
-              AND status = 'Pending'
-        ";
-
-        $updated = queryStaff(
-            $sql,
-            [$uid, $admin ? $assignedStaff : $uid, $startsAt]
-        )->rowCount();
-
-        if (!$updated) {
-            $error = 'Assignment not found or already completed.';
-        }
-    }
-}
 
         $startsAt = $_POST['starts_at'] ?? '';
 
-        // Validate the submitted assignment time.
+        $assignedStaff = $admin
+            ? filter_input(INPUT_POST, 'staff', FILTER_VALIDATE_INT)
+            : $uid;
+
         $submittedTime = DateTimeImmutable::createFromFormat(
             '!Y-m-d H:i:s',
             $startsAt
         );
 
         if (
+            !$assignedStaff ||
             !$submittedTime ||
             $submittedTime->format('Y-m-d H:i:s') !== $startsAt
         ) {
@@ -157,19 +129,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 WHERE user_id = ?
                   AND starts_at = ?
                   AND status = 'Pending'
-            ", [$uid, $uid, $startsAt])->rowCount();
+            ", [
+                $uid,
+                $assignedStaff,
+                $startsAt
+            ])->rowCount();
 
             if (!$updated) {
                 $error = 'Assignment not found or already completed.';
             }
         }
 
+    // ----------------------------------------------
+    // ADMIN-ONLY ACTIONS
+    // ----------------------------------------------
+
     } else {
 
-        // ALL OTHER ACTIONS ARE ADMIN ONLY.
         if (!$admin) {
             http_response_code(403);
-            exit('Admin account required.');
+            exit('Admin/Owner access required.');
         }
 
         if (!$editable) {
@@ -306,9 +285,13 @@ $select = "
         a.starts_at,
         COALESCE(a.status, 'Pending') AS status,
         a.completed_at,
-        a.completed_by
+        a.completed_by,
+        completed_user.full_name AS completed_by_name
     FROM staff_assignments a
-    JOIN users u ON u.user_id = a.user_id
+    JOIN users u
+        ON u.user_id = a.user_id
+    LEFT JOIN users completed_user
+        ON completed_user.user_id = a.completed_by
 ";
 
 // --------------------------------------------------
@@ -393,18 +376,11 @@ if ($admin) {
         $plan['busy_target'] - count($assigned)
     );
 
-    $completedCount = count(array_filter(
-        $assigned,
-        fn($row) => $row['status'] === 'Completed'
-    ));
-
-    $pendingCount = count($assigned) - $completedCount;
+} else {
 
 // --------------------------------------------------
 // STAFF DATA
 // --------------------------------------------------
-
-} else {
 
     $assigned = queryStaff(
         $select . "
@@ -415,14 +391,18 @@ if ($admin) {
         ",
         [$uid, $date, $date]
     )->fetchAll();
-
-    $completedCount = count(array_filter(
-        $assigned,
-        fn($row) => $row['status'] === 'Completed'
-    ));
-
-    $pendingCount = count($assigned) - $completedCount;
 }
+
+// --------------------------------------------------
+// COMPLETION COUNTS
+// --------------------------------------------------
+
+$completedCount = count(array_filter(
+    $assigned,
+    fn($row) => $row['status'] === 'Completed'
+));
+
+$pendingCount = count($assigned) - $completedCount;
 
 ?>
 
@@ -670,6 +650,11 @@ if ($admin) {
             ?>
         </h2>
 
+        <p>
+            Completed: <?= $completedCount ?> |
+            Pending: <?= $pendingCount ?>
+        </p>
+
         <?php if (!$assigned): ?>
 
             <p>No assignments yet.</p>
@@ -687,7 +672,7 @@ if ($admin) {
                     for one hour
                 </p>
 
-                <!-- COMPLETED STATUS -->
+                <!-- COMPLETED -->
 
                 <?php if ($row['status'] === 'Completed'): ?>
 
@@ -710,7 +695,16 @@ if ($admin) {
 
                     <?php endif; ?>
 
-                <!-- PENDING STATUS -->
+                    <?php if ($admin && $row['completed_by_name']): ?>
+
+                        <p>
+                            Completed by:
+                            <?= sh($row['completed_by_name']) ?>
+                        </p>
+
+                    <?php endif; ?>
+
+                <!-- PENDING -->
 
                 <?php else: ?>
 
@@ -720,36 +714,39 @@ if ($admin) {
                         </strong>
                     </p>
 
-                    <!-- STAFF COMPLETION BUTTON -->
+                    <!-- STAFF AND ADMIN/OWNER COMPLETION BUTTON -->
 
-                    <?php if ($staffUser): ?>
+                    <form method="post">
 
-                        <form method="post">
+                        <?php csrf_field(); ?>
 
-                            <?php csrf_field(); ?>
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="complete"
+                        >
+
+                        <input
+                            type="hidden"
+                            name="starts_at"
+                            value="<?= sh($row['starts_at']) ?>"
+                        >
+
+                        <?php if ($admin): ?>
 
                             <input
                                 type="hidden"
-                                name="action"
-                                value="complete"
+                                name="staff"
+                                value="<?= (int)$row['user_id'] ?>"
                             >
 
-                            <input
-                                type="hidden"
-                                name="starts_at"
-                                value="<?= sh($row['starts_at']) ?>"
-                            >
+                        <?php endif; ?>
 
-                            <button
-                                class="btn"
-                                type="submit"
-                            >
-                                Mark as Completed
-                            </button>
+                        <button class="btn" type="submit">
+                            Mark as Completed
+                        </button>
 
-                        </form>
-
-                    <?php endif; ?>
+                    </form>
 
                 <?php endif; ?>
 
